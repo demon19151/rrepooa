@@ -1,0 +1,149 @@
+{
+  "corpus": "synthetic; not Arena",
+  "mode": "max",
+  "original": 211615899,
+  "archive": 107210180,
+  "ratio": 1.9738414672934976,
+  "files": [
+    {
+      "name": "empty",
+      "original": 0,
+      "archive": 9,
+      "ratio": 0.0,
+      "compress_ms": 8.36,
+      "decompress_ms": 8.02,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "verified": true
+    },
+    {
+      "name": "one-byte",
+      "original": 1,
+      "archive": 13,
+      "ratio": 0.07692307692307693,
+      "compress_ms": 6.32,
+      "decompress_ms": 5.9,
+      "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
+      "verified": true
+    },
+    {
+      "name": "tiny",
+      "original": 22,
+      "archive": 34,
+      "ratio": 0.6470588235294118,
+      "compress_ms": 6.58,
+      "decompress_ms": 6.5,
+      "sha256": "234213c5aad789362f0601772f44a1c3a2c4fb4d353be0eefd275a4df1fb8633",
+      "verified": true
+    },
+    {
+      "name": "russian.txt",
+      "original": 363979,
+      "archive": 17536,
+      "ratio": 20.756101733576642,
+      "compress_ms": 194.05,
+      "decompress_ms": 15.56,
+      "sha256": "60e5ae812da4b44ff8a72090a69a735ff5926fdad4c8067104f9e76662d1bcf6",
+      "verified": true
+    },
+    {
+      "name": "english.txt",
+      "original": 249664,
+      "archive": 29248,
+      "ratio": 8.536105032822757,
+      "compress_ms": 166.18,
+      "decompress_ms": 16.75,
+      "sha256": "7e7e97a964b0f272fa367541a9fb244af0fe38cd5b6ee75f2d89d6684729ba8d",
+      "verified": true
+    },
+    {
+      "name": "table.csv",
+      "original": 226355,
+      "archive": 45100,
+      "ratio": 5.018957871396895,
+      "compress_ms": 170.25,
+      "decompress_ms": 14.66,
+      "sha256": "6c5fdce745a66f592b015dad9dc23406a894146bfc341d5b5a1b7c361c6e0df0",
+      "verified": true
+    },
+    {
+      "name": "data.json",
+      "original": 198022,
+      "archive": 15032,
+      "ratio": 13.173363491218733,
+      "compress_ms": 137.34,
+      "decompress_ms": 10.73,
+      "sha256": "19803fe8b076561af1d914e9f7099b09b36677cbe03d2c710414d57601211968",
+      "verified": true
+    },
+    {
+      "name": "records.bin",
+      "original": 240016,
+      "archive": 39466,
+      "ratio": 6.081589216034055,
+      "compress_ms": 304.48,
+      "decompress_ms": 10.19,
+      "sha256": "769b6d88550d3fb308b7d0ae56dfb6afaa3ab4dd664d3af75d08a7b47d8fd6f5",
+      "verified": true
+    },
+    {
+      "name": "zeros.bin",
+      "original": 262160,
+      "archive": 44,
+      "ratio": 5958.181818181818,
+      "compress_ms": 13.15,
+      "decompress_ms": 6.81,
+      "sha256": "9345b50f5f9e62ac991bfaaf7081288d18e5972e4b245d5c1b099619e837fa20",
+      "verified": true
+    },
+    {
+      "name": "sparse.bin",
+      "original": 262160,
+      "archive": 496,
+      "ratio": 528.5483870967741,
+      "compress_ms": 13.86,
+      "decompress_ms": 6.81,
+      "sha256": "40b8818be2e6016ada8402d2f536e9253e9d562561d9f0347ae057080bef99d0",
+      "verified": true
+    },
+    {
+      "name": "random.bin",
+      "original": 65536,
+      "archive": 65554,
+      "ratio": 0.9997254172132898,
+      "compress_ms": 90.18,
+      "decompress_ms": 7.79,
+      "sha256": "6b82c6c08850fc2e4002fb85853e6d187a25ce1e2ec8580fc5f22ca5b582b846",
+      "verified": true
+    },
+    {
+      "name": "all-bytes.bin",
+      "original": 32784,
+      "archive": 304,
+      "ratio": 107.84210526315789,
+      "compress_ms": 7.22,
+      "decompress_ms": 5.88,
+      "sha256": "bc2776bb766346be6d6b9c7cad17cf6ce0a8d3465426951ee55a508c4a04f10f",
+      "verified": true
+    },
+    {
+      "name": "random-100MiB.bin",
+      "original": 104857600,
+      "archive": 104858312,
+      "ratio": 0.9999932098849732,
+      "compress_ms": 24515.44,
+      "decompress_ms": 2866.3,
+      "sha256": "e19161e331ac3e27fcc5b340fd8c3f1da75af135d62d165280d6142d878636e2",
+      "verified": true
+    },
+    {
+      "name": "text-100MiB.txt",
+      "original": 104857600,
+      "archive": 2139032,
+      "ratio": 49.021052513473386,
+      "compress_ms": 66889.88,
+      "decompress_ms": 4550.91,
+      "sha256": "43cd7e5e783e996707d0e04d8eba77cb2c142c7add153a0b98a62ad1826c1f50",
+      "verified": true
+    }
+  ]
+}
