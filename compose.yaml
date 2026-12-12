@@ -1,0 +1,14 @@
+services:
+  sfera:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      PORT: "8000"
+      SFERA_MODE: max
+      SFERA_CONCURRENCY: "1"
+      ARENA_TOKEN: ${ARENA_TOKEN:-}
+    restart: unless-stopped
+    mem_limit: 768m
+    cpus: 2
+    init: true

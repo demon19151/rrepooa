@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f6f2">
+  <meta name="description" content="СФЕРА — собственный архиватор без потерь. Сжимайте файлы, восстанавливайте оригиналы и проверяйте результат по SHA-256.">
+  <title>СФЕРА — меньше байтов, те же данные</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/zip.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-defs" aria-hidden="true">
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 13h8M8 17h6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Zm-4 9 3 3 5-6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 5-7 7 7 7m8-14 7 7-7 7m-3-16-2 20"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-13h-8Z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><path d="M8 8h12v13H8Zm8 0V3H3v13h5"/></symbol>
+  </svg>
+
+  <header class="header shell">
+    <a href="#" class="brand" aria-label="СФЕРА — главная"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>сфера<span class="brand-period">.</span></a>
+    <nav aria-label="Главная навигация">
+      <a class="nav-link active" href="#archiver">Архиватор</a>
+      <a class="nav-link" href="#lab">Проверка файлов</a>
+      <a class="nav-link" href="#about">Алгоритм</a>
+    </nav>
+    <a href="/docs" class="api-link" target="_blank" rel="noopener"><svg class="icon"><use href="#i-code"/></svg> API v1 <span>↗</span></a>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="little-line"></span> МЕНЬШЕ БАЙТОВ. ТЕ ЖЕ ДАННЫЕ.</div>
+        <h1 id="hero-title">Всё важное.<br><span>В меньшем объёме.</span></h1>
+        <p>Сжимайте файлы. Возвращайте оригиналы.<br>Собственный алгоритм — без потери ни одного байта.</p>
+        <div class="hero-badges"><span><svg class="icon"><use href="#i-shield"/></svg> Без потерь</span><span><svg class="icon"><use href="#i-spark"/></svg> До 100 МиБ</span><span class="mono">.sfa</span></div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <span class="art-label">БОЛЬШЕ В МЕНЬШЕМ</span>
+        <div class="sheet sheet-back"></div><div class="sheet sheet-mid"></div>
+        <div class="sheet sheet-front"><div class="sheet-type">FILE</div><div class="sheet-lines"><i></i><i></i><i></i><i></i><i></i></div><span class="sheet-bottom">01001010</span></div>
+        <div class="art-arrow">⤵</div>
+        <div class="packed"><span>SFA</span><div class="packed-stripe"><i></i><i></i><i></i><i></i><i></i></div><span class="packed-dot">✳</span></div>
+        <span class="art-note"><span>100% данных</span><span>0% потерь</span></span>
+      </div>
+    </section>
+
+    <section id="archiver" class="workspace" aria-labelledby="workspace-title">
+      <div class="work-panel">
+        <div class="panel-top"><h2 id="workspace-title">Ваш файл, только компактнее</h2><span class="step-tag">01 / АРХИВАТОР</span></div>
+        <div class="mode-tabs" role="tablist" aria-label="Операция">
+          <button id="tab-compress" role="tab" aria-selected="true" aria-controls="file-panel" class="mode-tab selected" data-mode="compress"><svg class="icon"><use href="#i-download"/></svg> Сжать файл</button>
+          <button id="tab-decompress" role="tab" aria-selected="false" aria-controls="file-panel" tabindex="-1" class="mode-tab" data-mode="decompress"><svg class="icon"><use href="#i-upload"/></svg> Распаковать</button>
+        </div>
+        <div id="file-panel" role="tabpanel" aria-labelledby="tab-compress">
+          <input type="file" id="file-input" class="visually-hidden" multiple aria-label="Выбрать один или несколько файлов">
+          <button type="button" id="drop-zone" class="drop-zone" aria-describedby="drop-hint">
+            <span class="upload-orbit"><svg class="icon"><use href="#i-upload"/></svg><span class="orbit-dot"></span></span>
+          <strong id="drop-title">Перетащите файлы сюда</strong>
+          <span id="drop-hint">или <span class="inline-link">выберите один или несколько файлов</span></span>
+          <small id="drop-limit">Любой формат · до 100 МиБ на файл · всего до 500 МиБ</small>
+          </button>
+          <div id="selected-file" class="selected-files" hidden>
+            <div class="selected-files-heading"><strong id="selected-count"></strong><button type="button" id="remove-file" class="text-button">Очистить</button></div>
+            <div id="selected-files-list" class="selected-files-list"></div>
+          </div>
+          <div class="action-row"><div class="auto-label"><span class="status-dot purple"></span><span>Метод подбирается автоматически · файлы обрабатываются по очереди</span></div><button type="button" id="process-button" class="button primary" disabled><span id="process-label">Сжать файлы</span><svg class="icon"><use href="#i-arrow"/></svg></button></div>
+          <div id="process-progress" class="progress-block" hidden><div><span id="progress-label">Загрузка файла…</span><span id="progress-time">0,0 с</span></div><progress id="upload-progress" max="100" value="0" aria-label="Загрузка файла"></progress></div>
+          <div id="error-message" class="error-message" role="alert" hidden></div>
+          <div id="result" class="result" hidden aria-live="polite">
+            <div class="result-title"><span class="result-check"><svg class="icon"><use href="#i-check"/></svg></span><strong id="result-title">Архив готов</strong><span id="result-badge" class="tiny-badge"></span></div>
+            <div id="result-single"><div class="result-numbers"><div><span>Исходный файл</span><strong id="result-original">—</strong></div><span class="result-arrow">→</span><div><span>Архив</span><strong id="result-archive">—</strong></div><div><span>Коэффициент</span><strong id="result-ratio" class="violet-text">—</strong></div><div><span>На сервере</span><strong id="result-time">—</strong></div></div>
+              <div class="result-footer"><span id="result-integrity" class="integrity-text"></span><a id="download-result" class="button primary" href="#" download><svg class="icon"><use href="#i-download"/></svg> Скачать</a></div>
+              <details class="hash-details"><summary>SHA-256 исходных данных</summary><code id="result-hash"></code></details>
+            </div>
+            <div id="result-multiple" hidden><div id="batch-summary" class="batch-summary"></div><div id="batch-results" class="batch-results"></div><div class="batch-download"><span id="batch-download-note"></span><a id="download-bundle" class="button primary" href="#" download><svg class="icon"><use href="#i-download"/></svg> Скачать все ZIP</a></div></div>
+          </div>
+        </div>
+      </div>
+      <aside class="side-panel">
+        <div class="side-top"><span class="side-kicker">ТОЧНОСТЬ — В КАЖДОМ БАЙТЕ</span><span class="mini-star">✳</span></div>
+        <h3>Меньше места.<br>Всё на месте.</h3>
+        <p>Текст, таблицы, код и двоичные данные. Алгоритм находит повторы и выбирает компактное представление.</p>
+        <div class="side-rule"></div>
+        <div class="feature"><span class="feature-num">01</span><div><strong>Оригинал вернётся целиком</strong><p>Восстановление байт в байт.<br>Контроль целостности в каждом архиве.</p></div></div>
+        <div class="feature"><span class="feature-num">02</span><div><strong>Архив самодостаточен</strong><p>Всё для распаковки уже внутри.<br>Без внешних словарей и исходного файла.</p></div></div>
+        <div class="side-foot"><span>ПАКЕТЫ ДО 500 ФАЙЛОВ</span><span class="mono">SFA → ZIP → SFA</span></div>
+      </aside>
+    </section>
+    <div class="workspace-bottom"><p class="workspace-note"><svg class="icon"><use href="#i-shield"/></svg> Файлы обрабатываются на сервере. Временные копии удаляются после ответа.</p><div class="connection-status"><span class="status-dot" id="service-dot"></span><span id="service-status">Подключаемся к сервису…</span><button id="connection-button" type="button" aria-label="Настройки подключения">Настроить</button></div></div>
+
+    <section id="lab" class="lab-section" aria-labelledby="lab-title">
+      <div class="section-header"><div><div class="eyebrow small">02 / ЛАБОРАТОРИЯ</div><h2 id="lab-title">Результат, который можно проверить</h2><p>Загрузите несколько файлов: сожмём, распакуем и сравним SHA-256 каждого.</p></div><button id="lab-add" type="button" class="button secondary"><span>+</span> Добавить файлы</button><input id="lab-input" type="file" multiple class="visually-hidden" aria-label="Файлы для проверки"></div>
+      <div id="lab-controls" class="lab-controls" hidden><span id="lab-count"></span><div><button type="button" id="lab-clear" class="text-button">Очистить</button><button type="button" id="lab-run" class="button primary small-button">Проверить файлы <svg class="icon"><use href="#i-arrow"/></svg></button></div></div>
+      <div id="lab-summary" class="lab-summary" hidden><div><span>Суммарный коэффициент</span><strong id="lab-ratio">—</strong></div><div><span>Проверено</span><strong id="lab-passed">—</strong></div><div><span>Исходный размер</span><strong id="lab-original">—</strong></div><div><span>Размер архивов</span><strong id="lab-archive">—</strong></div><div><span>Время запросов</span><strong id="lab-time">—</strong></div></div>
+      <div class="table-wrap"><table><caption class="visually-hidden">Результаты проверки файлов</caption><thead><tr><th scope="col">Файл</th><th scope="col">Исходный</th><th scope="col">Архив</th><th scope="col">Коэффициент</th><th scope="col">Сжатие / распаковка</th><th scope="col">Проверка</th></tr></thead><tbody id="lab-body"></tbody></table><div id="lab-empty" class="empty-state"><span class="empty-symbol">↗</span><div><strong>Здесь будут ваши результаты</strong><p>Только реальные замеры по загруженным файлам.</p></div><span class="mono empty-format">TXT · CSV · JSON · BIN · PNG · …</span></div></div>
+      <div class="lab-foot"><span>Итог = сумма исходных размеров / сумма размеров архивов</span><button id="export-report" type="button" class="text-button" disabled>Скачать отчёт <span>↗</span></button></div>
+    </section>
+
+    <section id="about" class="about-section" aria-labelledby="about-title">
+      <div class="about-heading"><div class="eyebrow small">03 / ПОД КАПОТОМ</div><h2 id="about-title">Один файл.<br>Несколько подходов.</h2><p>Собственное ядро на C++ сравнивает варианты для каждого блока и сохраняет меньший.</p><a href="/docs" target="_blank" rel="noopener" class="about-api">Документация API <span>↗</span></a></div>
+      <div class="method-cards"><article class="method-card"><span class="method-index">01</span><span class="method-symbol">↻</span><h3>Находим повторы</h3><p>LZ заменяет повторяющиеся фрагменты ссылками на уже прочитанные байты.</p><span class="method-tag">ТЕКСТ · JSON · КОД</span></article><article class="method-card"><span class="method-index">02</span><span class="method-symbol">≋</span><h3>Изучаем контекст</h3><p>BWT и контекстная модель помогают эффективнее кодировать закономерности.</p><span class="method-tag">ТЕКСТ · ТАБЛИЦЫ</span></article><article class="method-card"><span class="method-index">03</span><span class="method-symbol">⊞</span><h3>Упорядочиваем байты</h3><p>Обратимые разности и перестановки выявляют структуру в числовых данных.</p><span class="method-tag">ЧИСЛА · ЗАПИСИ · BIN</span></article></div>
+    </section>
+    <div class="honest-note"><span class="note-icon">i</span><p>Степень сжатия зависит от данных. PNG, JPEG, ZIP и случайные байты часто уже почти несжимаемы. В таких случаях СФЕРА сохранит блок как есть и добавит небольшой служебный заголовок.</p></div>
+  </main>
+
+  <footer class="footer shell"><a href="#" class="brand small-brand"><span class="brand-mark"><i></i><i></i><i></i></span>сфера.</a><span>Собственный архиватор. Открытый подход.</span><span class="mono">LOSSLESS BY DESIGN · V1.0</span></footer>
+
+  <dialog id="connection-dialog" aria-labelledby="connection-title"><form id="connection-form"><div class="dialog-head"><h2 id="connection-title">Подключение к API</h2><button type="button" class="icon-button" id="close-connection" aria-label="Закрыть"><svg class="icon"><use href="#i-close"/></svg></button></div><p>Оставьте адрес пустым, чтобы использовать этот сервер. Токен нужен, если на сервере задан ARENA_TOKEN.</p><label for="api-url">Адрес сервера</label><input id="api-url" type="url" placeholder="Текущий сервер" autocomplete="url"><label for="api-token">Bearer-токен</label><input id="api-token" type="password" autocomplete="off" placeholder="Необязательно"><small>Адрес и токен хранятся только в текущей вкладке.</small><div class="dialog-actions"><button type="submit" class="button primary">Сохранить и проверить</button></div></form></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

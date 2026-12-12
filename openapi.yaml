@@ -1,0 +1,98 @@
+openapi: 3.0.3
+info:
+  title: СФЕРА — API архиватора
+  version: v1
+  description: Сжатие без потерь. Сырые байты в запросах и ответах, до 100 МиБ.
+servers:
+  - url: '{baseUrl}'
+    variables:
+      baseUrl:
+        default: http://localhost:8088
+security:
+  - bearer: []
+  - {}
+paths:
+  /v1/health:
+    get:
+      summary: Проверка доступности
+      security: []
+      responses:
+        '200':
+          description: Жив
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, enum: [ok]}
+  /v1/info:
+    get:
+      summary: Информация о сервисе
+      security: []
+      responses:
+        '200':
+          description: Имя, версия и поддерживаемая спецификация
+  /v1/compress:
+    post:
+      summary: Сжать файл
+      parameters:
+        - {name: X-Arena-File, in: header, schema: {type: string}}
+        - {name: X-Arena-Size, in: header, schema: {type: integer, minimum: 0}}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '200':
+          description: Самодостаточный архив, не больше 2 × исходный размер + 1024 байт
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '415': {$ref: '#/components/responses/Error'}
+        '504': {$ref: '#/components/responses/Error'}
+  /v1/decompress:
+    post:
+      summary: Распаковать архив
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '200':
+          description: Исходные байты
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '504': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: Необязательный ARENA_TOKEN; health и info всегда доступны.
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string}
+            message: {type: string}
+  responses:
+    Error:
+      description: Ошибка обработки
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
