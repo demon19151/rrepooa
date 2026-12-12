@@ -1,0 +1,9 @@
+.venv
+.git
+build
+__pycache__
+.pytest_cache
+tests
+benchmark-results.json
+*.sfa
+.env

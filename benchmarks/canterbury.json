@@ -1,0 +1,119 @@
+{
+  "corpus": "user files",
+  "mode": "max",
+  "original": 2810784,
+  "archive": 451594,
+  "ratio": 6.224139381834125,
+  "files": [
+    {
+      "name": "alice29.txt",
+      "original": 152089,
+      "archive": 43327,
+      "ratio": 3.510259191728022,
+      "compress_ms": 180.93,
+      "decompress_ms": 39.67,
+      "sha256": "7467306ee0feed4971260f3c87421154a05be571d944e9cb021a5713700c38f0",
+      "verified": true
+    },
+    {
+      "name": "asyoulik.txt",
+      "original": 125179,
+      "archive": 40166,
+      "ratio": 3.1165413533834587,
+      "compress_ms": 173.73,
+      "decompress_ms": 36.98,
+      "sha256": "eaa3526fe53859f34ecdf255712f9ecf0b2c903451d4755b2edaa2e2599cb0fc",
+      "verified": true
+    },
+    {
+      "name": "cp.html",
+      "original": 24603,
+      "archive": 7741,
+      "ratio": 3.178271541144555,
+      "compress_ms": 76.72,
+      "decompress_ms": 6.79,
+      "sha256": "e0cd21cef5b6c4069461e949be100080c3ce887de6f1dd8626c480528efaaf61",
+      "verified": true
+    },
+    {
+      "name": "fields.c",
+      "original": 11150,
+      "archive": 3056,
+      "ratio": 3.6485602094240837,
+      "compress_ms": 47.25,
+      "decompress_ms": 6.31,
+      "sha256": "85d73e354cc50cec76cb5a50537cf8dc035f8cbb8480f9e1cbe2f7d6c23393c7",
+      "verified": true
+    },
+    {
+      "name": "grammar.lsp",
+      "original": 3721,
+      "archive": 1274,
+      "ratio": 2.9207221350078494,
+      "compress_ms": 27.74,
+      "decompress_ms": 5.46,
+      "sha256": "1b0805dfc0ae706b35aac2bb4e15f02485efd24dda5dbd29de7b2f84d1a88c15",
+      "verified": true
+    },
+    {
+      "name": "kennedy.xls",
+      "original": 1029744,
+      "archive": 40208,
+      "ratio": 25.61042578591325,
+      "compress_ms": 489.3,
+      "decompress_ms": 17.42,
+      "sha256": "9af47239ca29dfe20e633f80bbbb9a4cc9783d0803d7b2b5626f42e4c3790420",
+      "verified": true
+    },
+    {
+      "name": "lcet10.txt",
+      "original": 426754,
+      "archive": 107357,
+      "ratio": 3.975092448559479,
+      "compress_ms": 407.38,
+      "decompress_ms": 116.16,
+      "sha256": "5314ba1dbb03f471df88bec6cd120a938ef60d0fd3511c5c1dce61bf7463245f",
+      "verified": true
+    },
+    {
+      "name": "plrabn12.txt",
+      "original": 481861,
+      "archive": 144238,
+      "ratio": 3.340735451129383,
+      "compress_ms": 549.19,
+      "decompress_ms": 179.59,
+      "sha256": "07e2e0b461af78c7c647cb53dab39de560198e16f799b4516eccf0fbd69f764c",
+      "verified": true
+    },
+    {
+      "name": "ptt5",
+      "original": 513216,
+      "archive": 50633,
+      "ratio": 10.135998262003042,
+      "compress_ms": 441.89,
+      "decompress_ms": 18.68,
+      "sha256": "0ec3a75089bb52342813496b17e51377bc9eba3cb519a444d67025354841d650",
+      "verified": true
+    },
+    {
+      "name": "sum",
+      "original": 38240,
+      "archive": 11901,
+      "ratio": 3.2131753634148392,
+      "compress_ms": 79.46,
+      "decompress_ms": 7.17,
+      "sha256": "ee5733cd76ecc2f9d8ff156adc3c02a7a851051dcf43a2d56ff4ee4ff606bdb3",
+      "verified": true
+    },
+    {
+      "name": "xargs.1",
+      "original": 4227,
+      "archive": 1693,
+      "ratio": 2.496751329001772,
+      "compress_ms": 29.43,
+      "decompress_ms": 5.97,
+      "sha256": "c58aeb5d2d1e12751d47e7412b45784405fc30a5671b03d480fa05776e183619",
+      "verified": true
+    }
+  ]
+}
