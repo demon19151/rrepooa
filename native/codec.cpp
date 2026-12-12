@@ -10,6 +10,7 @@
 #include <numeric>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <vector>
 #ifdef _WIN32
 #include <fcntl.h>
@@ -409,9 +410,10 @@ Bytes bwt_decode(const Bytes& payload, size_t n) {
 
 // PPM-D style escape coding with symbol exclusion. The sparse context trie is
 // learned from this block alone; contexts of up to six bytes are considered.
+template<unsigned MaxOrder = 6>
 struct PpmModel {
     struct Node { uint32_t child = 0, next = 0, total = 0; uint16_t count = 0; uint8_t symbol = 0; };
-    static constexpr unsigned ORDER = 6;
+    static constexpr unsigned ORDER = MaxOrder;
     std::vector<Node> nodes{1};
     std::array<int32_t, ORDER + 1> contexts;
     std::array<uint32_t, 256> root_children{};
@@ -458,11 +460,12 @@ struct PpmModel {
         contexts = next;
     }
 };
-Bytes ppm_encode(const Bytes& src) {
-    PpmModel m; Encoder e;
+template<unsigned Order>
+Bytes ppm_encode_order(const Bytes& src) {
+    PpmModel<Order> m; Encoder e;
     for (uint8_t c : src) {
         std::array<bool, 256> excluded{}; bool encoded = false;
-        for (int order = PpmModel::ORDER; order >= 0; --order) {
+        for (int order = PpmModel<Order>::ORDER; order >= 0; --order) {
             int32_t ctx = m.contexts[order]; if (ctx < 0) continue;
             auto d = m.distribution(unsigned(ctx), excluded, c);
             if (!d.unique) continue;
@@ -478,11 +481,20 @@ Bytes ppm_encode(const Bytes& src) {
     }
     return e.finish();
 }
-Bytes ppm_decode(const Bytes& payload, size_t n) {
-    PpmModel m; Decoder d(payload); Bytes out; out.reserve(n);
+Bytes ppm_encode(const Bytes& src) { return ppm_encode_order<6>(src); }
+Bytes ppm_encode_order4(const Bytes& src) { return ppm_encode_order<4>(src); }
+Bytes ppm_encode_order5_tagged(const Bytes& src) {
+    Bytes out{'P', 5};
+    auto payload = ppm_encode_order<5>(src);
+    out.insert(out.end(), payload.begin(), payload.end());
+    return out;
+}
+template<unsigned Order>
+Bytes ppm_decode_order(const Bytes& payload, size_t n) {
+    PpmModel<Order> m; Decoder d(payload); Bytes out; out.reserve(n);
     while (out.size() < n) {
         std::array<bool, 256> excluded{}; int c = -1;
-        for (int order = PpmModel::ORDER; order >= 0; --order) {
+        for (int order = PpmModel<Order>::ORDER; order >= 0; --order) {
             int32_t ctx = m.contexts[order]; if (ctx < 0) continue;
             auto distribution = m.distribution(unsigned(ctx), excluded, -1);
             if (!distribution.unique) continue;
@@ -513,6 +525,217 @@ Bytes ppm_decode(const Bytes& payload, size_t n) {
             }
         }
         out.push_back(uint8_t(c)); m.update(uint8_t(c));
+    }
+    d.end(); return out;
+}
+Bytes ppm_decode(const Bytes& payload, size_t n) { return ppm_decode_order<6>(payload, n); }
+Bytes ppm_decode_order4(const Bytes& payload, size_t n) { return ppm_decode_order<4>(payload, n); }
+Bytes ppm_decode_order5_tagged(const Bytes& payload, size_t n) {
+    Reader r{payload.data(), payload.size()};
+    if (r.byte() != 'P' || r.byte() != 5) throw Invalid("Invalid tagged PPM stream");
+    return ppm_decode_order<5>(r.take(r.n - r.pos), n);
+}
+
+bool word_byte(uint8_t c) {
+    return c >= 128 || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+           (c >= '0' && c <= '9') || c == '_';
+}
+struct WordEntry { std::string word; uint32_t count = 0; };
+std::vector<WordEntry> make_dictionary(const Bytes& src) {
+    std::unordered_map<std::string, uint32_t> counts;
+    for (size_t pos = 0; pos < src.size();) {
+        if (!word_byte(src[pos])) { ++pos; continue; }
+        size_t end = pos;
+        while (end < src.size() && word_byte(src[end])) ++end;
+        if (end - pos >= 3 && end - pos <= 64) {
+            ++counts[std::string(reinterpret_cast<const char*>(src.data() + pos), end - pos)];
+        }
+        pos = end;
+    }
+    std::vector<WordEntry> entries;
+    for (auto& [word, count] : counts) {
+        if (count >= 2 && count * (word.size() - 2) > word.size()) entries.push_back({std::move(word), count});
+    }
+    std::sort(entries.begin(), entries.end(), [](const WordEntry& a, const WordEntry& b) {
+        uint64_t gain_a = uint64_t(a.count) * (a.word.size() - 2) - a.word.size();
+        uint64_t gain_b = uint64_t(b.count) * (b.word.size() - 2) - b.word.size();
+        if (gain_a != gain_b) return gain_a > gain_b;
+        return a.word < b.word;
+    });
+    if (entries.size() > 1024) entries.resize(1024);
+    return entries;
+}
+Bytes word_encode(const Bytes& src) {
+    auto dictionary = make_dictionary(src);
+    if (dictionary.empty()) return src;
+    std::unordered_map<std::string, unsigned> lookup;
+    for (unsigned i = 0; i < dictionary.size(); ++i) lookup.emplace(dictionary[i].word, i);
+    Probs literal(256 * 256, 2048), number(96, 2048);
+    Encoder e; uint16_t kind = 2048; unsigned previous = 0;
+    auto literal_byte = [&](uint8_t c) {
+        e.bit(kind, 0); encode_tree(e, literal, previous * 256, c, 8); previous = c;
+    };
+    for (size_t pos = 0; pos < src.size();) {
+        if (word_byte(src[pos])) {
+            size_t end = pos;
+            while (end < src.size() && word_byte(src[end])) ++end;
+            std::string word(reinterpret_cast<const char*>(src.data() + pos), end - pos);
+            auto found = lookup.find(word);
+            if (found != lookup.end()) {
+                e.bit(kind, 1); encode_number(e, number, 0, found->second + 1);
+                previous = uint8_t(word.back()); pos = end; continue;
+            }
+        }
+        literal_byte(src[pos++]);
+    }
+    auto stream = e.finish(); Bytes out{'W', 1};
+    varint(out, dictionary.size());
+    for (const auto& entry : dictionary) {
+        varint(out, entry.word.size());
+        out.insert(out.end(), entry.word.begin(), entry.word.end());
+    }
+    varint(out, stream.size()); out.insert(out.end(), stream.begin(), stream.end());
+    return out;
+}
+Bytes rle_encode(const Bytes& src) {
+    Bytes out{'R', 1};
+    size_t pos = 0;
+    while (pos < src.size()) {
+        size_t run_end = pos + 1;
+        while (run_end < src.size() && src[run_end] == src[pos]) ++run_end;
+        if (run_end - pos >= 3) {
+            out.push_back(1);
+            varint(out, run_end - pos);
+            out.push_back(src[pos]);
+            pos = run_end;
+            continue;
+        }
+        size_t literal = pos;
+        pos = run_end;
+        while (pos < src.size()) {
+            size_t next = pos + 1;
+            while (next < src.size() && src[next] == src[pos]) ++next;
+            if (next - pos >= 3) break;
+            pos = next;
+        }
+        out.push_back(0);
+        varint(out, pos - literal);
+        out.insert(out.end(), src.begin() + literal, src.begin() + pos);
+    }
+    return out;
+}
+Bytes rle_decode(const Bytes& payload, size_t n) {
+    Reader r{payload.data(), payload.size()};
+    if (r.byte() != 'R' || r.byte() != 1) throw Invalid("Invalid RLE stream");
+    Bytes out; out.reserve(n);
+    while (out.size() < n) {
+        uint8_t kind = r.byte();
+        uint64_t length = r.var();
+        if (!length || length > n - out.size()) throw Invalid("Invalid RLE length");
+        if (kind == 0) {
+            auto bytes = r.take(size_t(length));
+            out.insert(out.end(), bytes.begin(), bytes.end());
+        } else if (kind == 1) {
+            uint8_t value = r.byte();
+            out.insert(out.end(), size_t(length), value);
+        } else {
+            throw Invalid("Invalid RLE token");
+        }
+    }
+    if (r.pos != r.n || out.size() != n) throw Invalid("Invalid RLE stream size");
+    return out;
+}
+Bytes delta(const Bytes& src, unsigned stride, bool inverse);
+Bytes shuffle(const Bytes& src, unsigned width, bool inverse);
+Bytes record_transform(const Bytes& src, unsigned width, bool inverse) {
+    return inverse ? delta(shuffle(src, width, true), width, true)
+                   : shuffle(delta(src, width, false), width, false);
+}
+Bytes record_pack(unsigned width, unsigned codec, const Bytes& payload) {
+    Bytes out{'D', 1};
+    varint(out, width);
+    out.push_back(uint8_t(codec));
+    varint(out, payload.size());
+    out.insert(out.end(), payload.begin(), payload.end());
+    return out;
+}
+Bytes record_encode(const Bytes& src) {
+    constexpr unsigned widths[] = {
+        3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15, 16, 18, 20, 21, 24,
+        28, 30, 32, 36, 40, 48, 56, 64, 80, 96, 128
+    };
+    unsigned sample_size = unsigned(std::min<size_t>(32768, src.size()));
+    Bytes sample(src.begin(), src.begin() + sample_size);
+    std::vector<std::pair<size_t, unsigned>> ranked;
+    size_t baseline = lz_encode(sample).size();
+    for (unsigned width : widths) {
+        if (width * 2 > sample.size()) continue;
+        ranked.emplace_back(lz_encode(record_transform(sample, width, false)).size(), width);
+    }
+    if (ranked.empty()) return {};
+    std::sort(ranked.begin(), ranked.end());
+    if (ranked.front().first >= baseline * 0.96) return {};
+    if (ranked.size() > 6) ranked.resize(6);
+    Bytes best = record_pack(ranked.front().second, 0, record_transform(src, ranked.front().second, false));
+    auto consider = [&](unsigned width, unsigned codec, Bytes payload) {
+        auto packed = record_pack(width, codec, payload);
+        if (packed.size() < best.size()) best = std::move(packed);
+    };
+    for (auto [_, width] : ranked) {
+        Bytes transformed = record_transform(src, width, false);
+        consider(width, 1, lz_encode(transformed));
+        consider(width, 2, cm_encode(transformed));
+        consider(width, 3, bwt_encode(transformed));
+    }
+    return best;
+}
+Bytes record_decode(const Bytes& payload, size_t n) {
+    Reader r{payload.data(), payload.size()};
+    if (r.byte() != 'D' || r.byte() != 1) throw Invalid("Invalid record stream");
+    uint64_t width = r.var();
+    if (width < 2 || width > 256 || width > n) throw Invalid("Invalid record width");
+    unsigned codec = r.byte();
+    uint64_t size = r.var();
+    if (size > r.n - r.pos || size != r.n - r.pos || size > n) throw Invalid("Invalid record payload");
+    Bytes encoded = r.take(size_t(size)), transformed;
+    switch (codec) {
+        case 0: transformed = std::move(encoded); break;
+        case 1: transformed = lz_decode(encoded, n); break;
+        case 2: transformed = cm_decode(encoded, n); break;
+        case 3: transformed = bwt_decode(encoded, n); break;
+        default: throw Invalid("Unknown record codec");
+    }
+    if (transformed.size() != n) throw Invalid("Invalid record size");
+    return record_transform(transformed, unsigned(width), true);
+}
+Bytes word_decode(const Bytes& payload, size_t n) {
+    Reader r{payload.data(), payload.size()};
+    if (r.byte() != 'W' || r.byte() != 1) throw Invalid("Invalid word stream");
+    uint64_t count = r.var();
+    if (!count || count > 1024) throw Invalid("Invalid word dictionary");
+    std::vector<std::string> dictionary; dictionary.reserve(size_t(count));
+    for (size_t i = 0; i < count; ++i) {
+        uint64_t length = r.var();
+        if (length < 3 || length > 64 || length > r.n - r.pos) throw Invalid("Invalid dictionary word");
+        dictionary.emplace_back(reinterpret_cast<const char*>(r.p + r.pos), size_t(length));
+        r.pos += size_t(length);
+    }
+    uint64_t stream_size = r.var();
+    if (!stream_size || stream_size > r.n - r.pos || stream_size != r.n - r.pos) throw Invalid("Invalid word stream length");
+    Bytes stream = r.take(size_t(stream_size));
+    Decoder d(stream); Probs literal(256 * 256, 2048), number(96, 2048);
+    uint16_t kind = 2048; unsigned previous = 0; Bytes out; out.reserve(n);
+    while (out.size() < n) {
+        if (d.bit(kind)) {
+            uint32_t index = decode_number(d, number, 0, uint32_t(dictionary.size()));
+            if (!index || index > dictionary.size() || dictionary[index - 1].empty() ||
+                dictionary[index - 1].size() > n - out.size()) throw Invalid("Invalid dictionary reference");
+            const auto& word = dictionary[index - 1];
+            out.insert(out.end(), word.begin(), word.end()); previous = uint8_t(word.back());
+        } else {
+            previous = uint8_t(decode_tree(d, literal, previous * 256, 8));
+            out.push_back(uint8_t(previous));
+        }
     }
     d.end(); return out;
 }
@@ -558,6 +781,107 @@ Bytes columns(const Bytes& src, uint8_t delimiter, bool inverse) {
     }
     out.insert(out.end(), src.begin() + end, src.end()); return out;
 }
+// Predict decimal digits against the previous row in a regular CSV/TSV table.
+// Modulo-10 differences remain digits and are exactly reversible column by column.
+Bytes digit_delta(const Bytes& src, uint8_t delimiter, bool inverse) {
+    size_t end = src.size();
+    while (end && src[end - 1] != '\n') --end;
+    if (!end) return src;
+    std::vector<std::pair<size_t, size_t>> cells;
+    size_t begin = 0, rows = 0, separators = 0;
+    for (size_t i = 0; i < end; ++i) {
+        if (src[i] == delimiter || src[i] == '\n') {
+            cells.emplace_back(begin, i + 1 - begin);
+            begin = i + 1;
+            rows += src[i] == '\n';
+            separators += src[i] == delimiter;
+        }
+    }
+    if (rows < 2 || !separators || separators % rows) return src;
+    size_t width = separators / rows + 1;
+    if (width > 128 || cells.size() != rows * width) return src;
+    for (size_t i = 0; i < cells.size(); ++i) {
+        auto [at, len] = cells[i];
+        if ((src[at + len - 1] == '\n') != (i % width == width - 1)) return src;
+    }
+    Bytes out(src);
+    for (size_t row = 1; row < rows; ++row) {
+        for (size_t col = 0; col < width; ++col) {
+            size_t i = row * width + col, prev = (row - 1) * width + col;
+            auto [at, len] = cells[i];
+            auto [prev_at, prev_len] = cells[prev];
+            for (size_t k = 0; k < std::min(len, prev_len); ++k) {
+                uint8_t current = src[at + k];
+                uint8_t previous = inverse ? out[prev_at + k] : src[prev_at + k];
+                if (current >= '0' && current <= '9' && previous >= '0' && previous <= '9') {
+                    unsigned a = current - '0', b = previous - '0';
+                    out[at + k] = uint8_t('0' + (inverse ? (a + b) % 10 : (a + 10 - b) % 10));
+                }
+            }
+        }
+    }
+    return out;
+}
+// Subtract the decimal digit sequence of the previous row as one number.
+// Unlike digit_delta, carries/borrows cross digit positions, which makes
+// counters, dates, and decimal fields produce longer runs of zero digits.
+Bytes number_delta(const Bytes& src, uint8_t delimiter, bool inverse) {
+    size_t end = src.size();
+    while (end && src[end - 1] != '\n') --end;
+    if (!end) return src;
+    std::vector<std::pair<size_t, size_t>> cells;
+    size_t begin = 0, rows = 0, separators = 0;
+    for (size_t i = 0; i < end; ++i) {
+        if (src[i] == delimiter || src[i] == '\n') {
+            cells.emplace_back(begin, i + 1 - begin);
+            begin = i + 1;
+            rows += src[i] == '\n';
+            separators += src[i] == delimiter;
+        }
+    }
+    if (rows < 2 || !separators || separators % rows) return src;
+    size_t width = separators / rows + 1;
+    if (width > 128 || cells.size() != rows * width) return src;
+    for (size_t i = 0; i < cells.size(); ++i) {
+        auto [at, len] = cells[i];
+        if ((src[at + len - 1] == '\n') != (i % width == width - 1)) return src;
+    }
+    Bytes out(src);
+    for (size_t row = 1; row < rows; ++row) {
+        for (size_t col = 0; col < width; ++col) {
+            size_t i = row * width + col, previous = (row - 1) * width + col;
+            auto [at, len] = cells[i];
+            auto [previous_at, previous_len] = cells[previous];
+            std::vector<size_t> digits, previous_digits;
+            for (size_t k = 0; k < len; ++k)
+                if (src[at + k] >= '0' && src[at + k] <= '9') digits.push_back(at + k);
+            for (size_t k = 0; k < previous_len; ++k)
+                if (src[previous_at + k] >= '0' && src[previous_at + k] <= '9') previous_digits.push_back(previous_at + k);
+            if (digits.empty()) continue;
+            unsigned carry = 0;
+            for (size_t k = 0; k < digits.size(); ++k) {
+                size_t current_pos = digits[digits.size() - 1 - k];
+                unsigned previous_digit = 0;
+                if (k < previous_digits.size()) {
+                    size_t previous_pos = previous_digits[previous_digits.size() - 1 - k];
+                    uint8_t value = inverse ? out[previous_pos] : src[previous_pos];
+                    previous_digit = value - '0';
+                }
+                unsigned current_digit = (inverse ? out[current_pos] : src[current_pos]) - '0';
+                if (inverse) {
+                    unsigned value = current_digit + previous_digit + carry;
+                    out[current_pos] = uint8_t('0' + value % 10);
+                    carry = value / 10;
+                } else {
+                    int value = int(current_digit) - int(previous_digit) - int(carry);
+                    if (value < 0) { value += 10; carry = 1; } else carry = 0;
+                    out[current_pos] = uint8_t('0' + value);
+                }
+            }
+        }
+    }
+    return out;
+}
 Bytes transform(const Bytes& src, uint8_t method, bool inverse = false) {
     if (!method) return src;
     if (method <= 5) return delta(src, 1u << (method - 1), inverse);
@@ -567,7 +891,21 @@ Bytes transform(const Bytes& src, uint8_t method, bool inverse = false) {
         unsigned width = widths[method - 16];
         return inverse ? delta(shuffle(src, width, true), width, true) : shuffle(delta(src, width, false), width, false);
     }
-    if (method == 26 || method == 27) return columns(src, method == 26 ? ',' : '\t', inverse);
+    if (method >= 26 && method <= 29) {
+        uint8_t delimiter = (method == 26 || method == 28) ? ',' : '\t';
+        bool digits = method >= 28;
+        if (!inverse) {
+            Bytes filtered = digits ? digit_delta(src, delimiter, false) : src;
+            return columns(filtered, delimiter, false);
+        }
+        Bytes rows = columns(src, delimiter, true);
+        return digits ? digit_delta(rows, delimiter, true) : rows;
+    }
+    if (method == 30 || method == 31) {
+        uint8_t delimiter = method == 30 ? ',' : '\t';
+        if (!inverse) return columns(number_delta(src, delimiter, false), delimiter, false);
+        return number_delta(columns(src, delimiter, true), delimiter, true);
+    }
     throw Invalid("Unknown transform");
 }
 double entropy(const Bytes& b) {
@@ -599,13 +937,23 @@ Candidate encode_block(const Bytes& src, bool fast) {
     if (src.size() >= 256 && promising && best.bytes.size() > src.size() / 80) {
         if (!fast) consider(2, 0, cm_encode(src));
         if (src.size() >= 1024) consider(3, 0, bwt_encode(src));
-        if (!fast && textlike && src.size() >= 1024) consider(5, 0, ppm_encode(src));
+        if (!fast && textlike && src.size() >= 1024) {
+            consider(5, 0, ppm_encode(src));
+            consider(6, 0, ppm_encode_order4(src));
+            consider(7, 0, word_encode(src));
+            consider(7, 0, ppm_encode_order5_tagged(src));
+        }
+    }
+    if (src.size() >= 256 && promising) consider(7, 0, rle_encode(src));
+    if (src.size() >= 1024 && promising && !textlike && best.bytes.size() > src.size() / 200) {
+        auto record = record_encode(src);
+        if (!record.empty()) consider(7, 0, std::move(record));
     }
     if (src.size() >= 1024 && promising && best.bytes.size() > src.size() / 100) {
         size_t sample_size = std::min<size_t>(32768, src.size());
         Bytes sample(src.begin(), src.begin() + sample_size);
         size_t baseline = lz_encode(sample).size(), score = baseline; uint8_t selected = 0;
-        for (uint8_t filter = 1; filter < 26; ++filter) {
+        for (uint8_t filter = 1; filter < 32; ++filter) {
             auto t = transform(sample, filter); size_t s = lz_encode(t).size();
             if (s < score) { score = s; selected = filter; }
         }
@@ -614,15 +962,31 @@ Candidate encode_block(const Bytes& src, bool fast) {
             consider(1, selected, lz_encode(filtered));
             if (!fast) consider(2, selected, cm_encode(filtered));
             consider(3, selected, bwt_encode(filtered));
+            if (!fast && textlike) {
+                consider(5, selected, ppm_encode(filtered));
+                consider(6, selected, ppm_encode_order4(filtered));
+                consider(7, selected, ppm_encode_order5_tagged(filtered));
+            }
         }
     }
-    if (src.size() >= 1024 && promising && best.bytes.size() > src.size() / 80) {
-        for (uint8_t filter : {26, 27}) {
+    if (src.size() >= 1024 && promising) {
+        for (uint8_t filter : {26, 27, 28, 29, 30, 31}) {
             auto filtered = transform(src, filter);
             if (filtered == src) continue;
             consider(1, filter, lz_encode(filtered));
             consider(3, filter, bwt_encode(filtered));
             if (!fast) consider(5, filter, ppm_encode(filtered));
+            if (!fast && textlike) consider(6, filter, ppm_encode_order4(filtered));
+            if (!fast && textlike) consider(7, filter, ppm_encode_order5_tagged(filtered));
+        }
+    }
+    if (src.size() >= 1024 && promising && best.bytes.size() > src.size() / 80) {
+        for (uint8_t filter : {uint8_t(30), uint8_t(31)}) {
+            Bytes transformed = transform(src, filter);
+            if (transformed == src) continue;
+            consider(1, filter, lz_encode(transformed));
+            if (!fast) consider(2, filter, cm_encode(transformed));
+            consider(3, filter, bwt_encode(transformed));
         }
     }
     return best;
@@ -635,6 +999,13 @@ Bytes decode_block(const Bytes& payload, size_t n, uint8_t method, uint8_t filte
         case 2: out = cm_decode(payload, n); break;
         case 3: out = bwt_decode(payload, n); break;
         case 5: out = ppm_decode(payload, n); break;
+        case 6: out = ppm_decode_order4(payload, n); break;
+        case 7:
+            if (payload.size() >= 2 && payload[0] == 'R' && payload[1] == 1) out = rle_decode(payload, n);
+            else if (payload.size() >= 2 && payload[0] == 'P' && payload[1] == 5) out = ppm_decode_order5_tagged(payload, n);
+            else if (payload.size() >= 2 && payload[0] == 'D' && payload[1] == 1) out = record_decode(payload, n);
+            else out = word_decode(payload, n);
+            break;
         case 4: {
             if (filter) throw Invalid("Invalid periodic block");
             Reader r{payload.data(), payload.size()}; size_t period = size_t(r.var());

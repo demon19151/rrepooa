@@ -19,7 +19,9 @@ def client():
 
 def test_service_and_interface(client):
     assert client.get("/v1/health").json() == {"status": "ok"}
-    assert client.get("/v1/info").json()["specVersion"] == "v1"
+    info = client.get("/v1/info").json()
+    assert info["specVersion"] == "v1"
+    assert "adaptive records" in info["algorithms"]
     assert client.get("/").status_code == 200
     assert client.get("/static/app.js").status_code == 200
     assert client.get("/static/zip.js").status_code == 200

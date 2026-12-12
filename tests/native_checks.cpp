@@ -30,7 +30,15 @@ int main(int argc, char** argv) {
         check("CM", sfera::cm_encode, sfera::cm_decode);
         check("BWT", sfera::bwt_encode, sfera::bwt_decode);
         check("PPM", sfera::ppm_encode, sfera::ppm_decode);
-        for (uint8_t method = 1; method < 26; ++method) {
+        check("PPM order 4", sfera::ppm_encode_order4, sfera::ppm_decode_order4);
+        check("PPM order 5", sfera::ppm_encode_order5_tagged, sfera::ppm_decode_order5_tagged);
+        check("word dictionary", sfera::word_encode, sfera::word_decode);
+        check("RLE", sfera::rle_encode, sfera::rle_decode);
+        auto adaptive = sfera::record_encode(source);
+        if (!adaptive.empty() && sfera::record_decode(adaptive, source.size()) != source) {
+            throw std::runtime_error("adaptive record mismatch");
+        }
+        for (uint8_t method = 1; method < 32; ++method) {
             auto filtered = sfera::transform(source, method);
             if (sfera::transform(filtered, method, true) != source) throw std::runtime_error("Transform mismatch");
         }
@@ -39,6 +47,9 @@ int main(int argc, char** argv) {
         csv += "tail,row";
         sfera::Bytes rows(csv.begin(), csv.end());
         if (sfera::transform(sfera::transform(rows, 26), 26, true) != rows) throw std::runtime_error("Column transform mismatch");
+        for (uint8_t method : {uint8_t(27), uint8_t(28), uint8_t(29), uint8_t(30), uint8_t(31)}) {
+            if (sfera::transform(sfera::transform(rows, method), method, true) != rows) throw std::runtime_error("Numeric column transform mismatch");
+        }
         // Very different alphabets expose range-coder and exclusion edge cases.
         std::mt19937 rng(13);
         for (unsigned alphabet : {1, 2, 3, 17, 256}) {

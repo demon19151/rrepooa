@@ -45,6 +45,33 @@ def test_small_random_lengths():
         assert restored.returncode == 0 and restored.stdout == source
 
 
+def test_numeric_csv_uses_reversible_digit_prediction():
+    from scripts.benchmark import corpus
+
+    source = corpus()["table.csv"]
+    packed = codec(source, "compress")
+    assert packed.returncode == 0, packed.stderr
+    assert len(packed.stdout) < len(source) // 5
+    restored = codec(packed.stdout, "decompress")
+    assert restored.returncode == 0 and restored.stdout == source
+
+
+def test_repeated_word_dictionary_roundtrip():
+    source = (b"lossless compression repeats a useful word and the useful word appears again. " * 5000)
+    packed = codec(source, "compress")
+    assert packed.returncode == 0, packed.stderr
+    restored = codec(packed.stdout, "decompress")
+    assert restored.returncode == 0 and restored.stdout == source
+
+
+def test_rle_payload_roundtrip():
+    source = b"\0" * 262144 + b"tail" + b"\xff" * 4096
+    packed = codec(source, "compress")
+    assert packed.returncode == 0, packed.stderr
+    restored = codec(packed.stdout, "decompress")
+    assert restored.returncode == 0 and restored.stdout == source
+
+
 def test_corruption_truncation_and_trailing_data():
     packed = codec(b"example lossless text for checksum\n" * 1000, "compress").stdout
     for cut in [0, 1, 4, 8, len(packed) // 2, len(packed) - 1]:
