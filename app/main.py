@@ -102,7 +102,7 @@ async def info():
     return {
         "name": "SFERA", "version": "1.0.0", "project": "archiver", "specVersion": "v1",
         "maxFileSize": MAX_FILE, "mode": MODE, "authRequired": bool(TOKEN),
-        "algorithms": ["LZ + range coding", "context mixing", "PPM + exclusion (orders 4/5/6)", "BWT + MTF + RLE + range coding", "stride delta", "byte shuffle", "CSV/TSV columns + digit/number prediction", "adaptive records", "word dictionary + RLE", "periodic pattern", "raw"],
+        "algorithms": ["LZ + range coding", "context mixing", "PPM + exclusion (orders 4/5/6)", "BWT + MTF + RLE + range coding", "stride delta", "byte shuffle", "CSV/TSV columns + digit/number prediction", "adaptive records", "word dictionary + RLE", "JSON string dictionary", "RTF hex-run lanes", "periodic pattern", "raw"],
     }
 
 

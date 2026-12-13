@@ -22,6 +22,8 @@ def test_service_and_interface(client):
     info = client.get("/v1/info").json()
     assert info["specVersion"] == "v1"
     assert "adaptive records" in info["algorithms"]
+    assert "RTF hex-run lanes" in info["algorithms"]
+    assert "JSON string dictionary" in info["algorithms"]
     assert client.get("/").status_code == 200
     assert client.get("/static/app.js").status_code == 200
     assert client.get("/static/zip.js").status_code == 200
